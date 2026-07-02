@@ -120,6 +120,12 @@ body {
   flex-direction: column;
   overflow: hidden;
   flex-shrink: 0;
+  transition: width 0.2s, min-width 0.2s;
+}
+#pt-panel.collapsed {
+  width: 0;
+  min-width: 0;
+  border-right: none;
 }
 #pt-header {
   padding: 6px 10px 4px;
@@ -243,7 +249,21 @@ body {
 }
 .nav-item:hover { background: var(--surface); }
 .nav-item.active { background: var(--surface); border-left: 6px solid var(--accent); padding-left: 4px; }
-.nav-name { flex: 1; font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-name { flex: 1; font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.nav-name-inp {
+  flex: 1;
+  background: var(--surface2);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 4px;
+  outline: none;
+  min-width: 0;
+  width: 100%;
+}
 .nav-label { font-size: 10px; color: var(--muted); }
 .nav-actions { display: flex; gap: 2px; }
 .nav-btn {
@@ -552,6 +572,7 @@ tr.el-row.is-first td { background: rgba(155, 89, 182, 0.08); }
     <h1>AlloyCalc</h1>
     <span style="font-size:10px;color:var(--muted);white-space:nowrap">by Jihyo Oh &nbsp;·&nbsp; Feedback &amp; Suggestions: <a href="mailto:jihyo.oh@tamu.edu" style="color:var(--muted);text-decoration:underline">jihyo.oh@tamu.edu</a></span>
   </div>
+  <button class="tb-btn" id="panelToggleBtn">Hide Panel</button>
   <button class="tb-btn" id="exportAllBtn">Export All (CSV)</button>
   <button class="tb-btn" id="themeBtn">Light Mode</button>
 </div>
@@ -1245,18 +1266,47 @@ function updateNav() {
     d.className = 'nav-item' + (a.id === state.selectedId ? ' active' : '');
     d.innerHTML = `
       <div style="flex:1;min-width:0">
-        <div class="nav-name">${esc(a.name)}</div>
-        ${a.label ? `<div class="nav-label">${esc(a.label)}</div>` : ''}
+        <div class="nav-name" title="Double-click to rename">${esc(a.name)}</div>
       </div>
       <div class="nav-actions">
         <button class="nav-btn dup" title="Duplicate">Dup</button>
         <button class="nav-btn del" title="Delete">Del</button>
       </div>`;
     d.addEventListener('click', e => {
-      if (e.target.closest('.nav-actions')) return;
+      if (e.target.closest('.nav-actions') || e.target.closest('.nav-name-inp')) return;
       const card = document.getElementById(`card-${a.id}`);
       card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       setSelected(a.id);
+    });
+    // Click nav-name to rename inline
+    d.querySelector('.nav-name').addEventListener('click', e => {
+      e.stopPropagation();
+      const nameEl = d.querySelector('.nav-name');
+      if (!nameEl) return;
+      const inp = document.createElement('input');
+      inp.className = 'nav-name-inp';
+      inp.value = a.name;
+      nameEl.replaceWith(inp);
+      inp.focus(); inp.select();
+      function commit() {
+        const val = inp.value.trim() || a.name;
+        a.name = val;
+        const newName = document.createElement('div');
+        newName.className = 'nav-name';
+        newName.textContent = val;
+        inp.replaceWith(newName);
+        const cardInp = document.querySelector(`#card-${a.id} .a-name-inp`);
+        if (cardInp) cardInp.value = val;
+        save();
+        // re-attach click listener on new element
+        newName.addEventListener('click', e => { e.stopPropagation(); newName.dispatchEvent(new MouseEvent('click')); });
+        updateNav();
+      }
+      inp.addEventListener('blur', commit);
+      inp.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') inp.blur();
+        if (ev.key === 'Escape') { inp.value = a.name; inp.blur(); }
+      });
     });
     d.querySelector('.dup').addEventListener('click', () => duplicateAlloy(a.id));
     d.querySelector('.del').addEventListener('click', () => {
@@ -1391,12 +1441,18 @@ function init() {
   // Event: export all
   document.getElementById('exportAllBtn').addEventListener('click', () => exportCSV(state.alloys));
 
-  // Event: PT hide/show
+  // Event: PT grid hide/show
   document.getElementById('pt-toggle-btn').addEventListener('click', () => {
     state.ptVisible = !state.ptVisible;
-    const body = document.getElementById('pt-body');
-    body.style.display = state.ptVisible ? '' : 'none';
+    document.getElementById('pt-body').style.display = state.ptVisible ? '' : 'none';
     document.getElementById('pt-toggle-btn').textContent = state.ptVisible ? 'Hide' : 'Show';
+  });
+
+  // Event: entire left panel collapse/expand
+  document.getElementById('panelToggleBtn').addEventListener('click', () => {
+    const panel = document.getElementById('pt-panel');
+    const collapsed = panel.classList.toggle('collapsed');
+    document.getElementById('panelToggleBtn').textContent = collapsed ? 'Show Panel' : 'Hide Panel';
   });
 }
 
