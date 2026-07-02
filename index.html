@@ -1,3 +1,12 @@
+<!--
+  AlloyCalc
+  Author:  Jihyo Oh
+  Contact: jihyo.oh@tamu.edu
+  Date:    2026-07-01
+  Description: Browser-based alloy weight calculator for arc melting preparation.
+               Supports atomic percent input, first-element adjustment scaling,
+               and as-weighed composition back-calculation.
+-->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1020,11 +1029,11 @@ function rebuildTbody(alloy, cardEl) {
     tr.innerHTML = `
       <td><span class="el-chip" style="background:${CAT_COLOR_SOLID[elem.cat]||'#566573'}">${elem.sym}</span></td>
       <td class="r" style="color:var(--muted);font-size:10px">${elem.mass}</td>
-      <td class="r"><input class="pct-inp" type="number" min="0" max="100" step="0.1"
+      <td class="r"><input class="pct-inp" type="number" min="0" max="100" step="1"
           value="${el.pct}" placeholder="%" data-sym="${el.sym}"></td>
       <td class="r"><span class="calc-cell cc-target calc-val">—</span></td>
       <td class="r"><span class="calc-cell cc-adjusted">—</span></td>
-      <td class="r"><input class="actual-inp" type="number" min="0" step="0.0001"
+      <td class="r"><input class="actual-inp" type="number" min="0" step="1"
           value="${el.actual||''}" placeholder="—" data-sym="${el.sym}"></td>
       <td class="r"><span class="calc-cell cc-delta">—</span></td>
       <td class="r"><span class="calc-cell cc-result-at">—</span></td>
