@@ -111,6 +111,10 @@ body {
   transition: background 0.12s, color 0.12s;
 }
 .tb-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+#importDlg { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 18px; max-width: 440px; margin: auto; font: inherit; }
+#importDlg::backdrop { background: rgba(0,0,0,.55); }
+#importDlg p { margin: 0 0 14px; line-height: 1.5; }
+#importDlg form { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 
 /* ── Body layout ─────────────────────────────────────────────── */
 #body {
@@ -583,9 +587,20 @@ tr.el-row.is-first td { background: rgba(155, 89, 182, 0.08); }
     <span style="font-size:10px;color:var(--muted);white-space:nowrap">by Jihyo Oh &nbsp;·&nbsp; Feedback &amp; Suggestions: <a href="mailto:jihyo55oh@gmail.com" style="color:var(--muted);text-decoration:underline">jihyo55oh@gmail.com</a></span>
   </div>
   <button class="tb-btn" id="panelToggleBtn">Hide Panel</button>
+  <button class="tb-btn" id="importBtn" title="Load alloys back from a CSV that AlloyCalc exported">Import CSV</button>
+  <input type="file" id="importFile" accept=".csv,text/csv" multiple hidden>
   <button class="tb-btn" id="exportAllBtn">Export All (CSV)</button>
   <button class="tb-btn" id="themeBtn">Light Mode</button>
 </div>
+
+<dialog id="importDlg">
+  <p id="importMsg"></p>
+  <form method="dialog">
+    <button class="tb-btn" value="cancel">Cancel</button>
+    <button class="tb-btn" value="replace">Export current, then replace</button>
+    <button class="tb-btn" value="add" autofocus>Add to current</button>
+  </form>
+</dialog>
 
 <div id="body">
 
@@ -1379,6 +1394,98 @@ function exportCSV(alloys) {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// IMPORT  (reads back the CSV written by exportCSV)
+// Only the inputs are read (names, total, %, actual weights, first element); targets and Δ are recalculated.
+// ═══════════════════════════════════════════════════════════════
+function parseCSV(text) {            // quoted fields, doubled quotes, commas/newlines inside quotes, \r\n
+  const rows = [[]]; let v = '', q = false;
+  text = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c !== '"') v += c; else if (text[i+1] === '"') { v += '"'; i++; } else q = false; }
+    else if (c === '"') q = true;
+    else if (c === ',') { rows[rows.length-1].push(v); v = ''; }
+    else if (c === '\n') { rows[rows.length-1].push(v); v = ''; rows.push([]); }
+    else if (c !== '\r') v += c;
+  }
+  rows[rows.length-1].push(v);
+  return rows;
+}
+
+function alloysFromCSV(text) {
+  const [head, ...rows] = parseCSV(text);
+  const col = name => head.indexOf(name);
+  if (['Alloy Name','Total Target (g)','Symbol','Input %'].some(n => col(n) < 0)) return null;   // not an AlloyCalc export
+  const out = [], skipped = [];
+  let cur = null, key = null;
+  rows.forEach(r => {
+    const get = name => (r[col(name)] || '').trim();
+    if (r.every(v => !v.trim())) { cur = null; return; }          // blank line ends an alloy (Excel re-saves it as ,,,,,)
+    const k = JSON.stringify([get('Alloy Name'), get('Campaign/Label'), get('Total Target (g)')]);
+    if (!cur || k !== key) {
+      key = k;
+      cur = { name: get('Alloy Name'), label: get('Campaign/Label'), totalWeight: get('Total Target (g)'), firstSym: null, elements: [] };
+      out.push(cur);
+    }
+    const sym = get('Symbol');
+    if (!sym) return;                                             // "(no elements)" row
+    if (!bySym[sym]) { skipped.push(sym); return; }
+    // a weight-% export also carries the at.% equivalent in "Calc %"; the app works in at.%
+    const pct = get('Mode') === 'Weight %' ? get('Calc %') : get('Input %');
+    const w = get('Actual Wt (g)');
+    cur.elements.push({ sym, pct, actual: w && isFinite(w) ? String(+w) : '' });   // 3.210000 → 3.21, as typed
+    if (get('Notes') === 'Measured first') cur.firstSym = sym;
+  });
+  return { alloys: out, skipped };
+}
+
+function askImport(have, coming) {     // → 'add' | 'replace' | 'cancel' (Esc = cancel)
+  const d = document.getElementById('importDlg'), n = c => `${c} alloy${c===1?'':'s'}`;
+  document.getElementById('importMsg').textContent = `You have ${n(have)} open. The file has ${n(coming)}. Add them, or replace what is open? Replacing first exports the current ones to a CSV.`;
+  d.returnValue = 'cancel'; d.showModal();
+  return new Promise(res => d.addEventListener('close', () => res(d.returnValue || 'cancel'), { once: true }));
+}
+
+async function importCSV(files) {     // reads every file first, so nothing is replaced unless there is something to put there
+  const found = [], bad = [], skipped = [];
+  for (const f of files) {
+    const res = alloysFromCSV(await f.text());
+    if (!res || !res.alloys.length) { bad.push(f.name); continue; }
+    skipped.push(...res.skipped);
+    found.push(...res.alloys);
+  }
+  let replaced = false;
+  if (found.length && state.alloys.length) {
+    const choice = await askImport(state.alloys.length, found.length);
+    if (choice === 'cancel') return;
+    if (choice === 'replace') {
+      exportCSV(state.alloys);                                   // backup of what is about to be removed
+      state.alloys.forEach(a => document.getElementById(`card-${a.id}`)?.remove());
+      state.alloys = [];
+      replaced = true;
+    }
+  }
+  const added = found.map(data => {
+    const a = Object.assign(newAlloy(data.name), data, data.name ? {} : { name: `Alloy ${state.alloys.length+1}` });
+    state.alloys.push(a);
+    const card = buildAlloyCard(a);
+    document.getElementById('main').appendChild(card);
+    updateCalcs(a.id);
+    return { a, card };
+  });
+  if (added.length) {
+    state.selectedId = added[0].a.id;
+    updateEmptyState(); updateNav(); updatePtHighlights(); save();
+    added[0].card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  const msg = [];
+  if (added.length) msg.push((replaced ? 'Old alloys exported. ' : '') + `Imported ${added.length===1 ? added[0].a.name : added.length+' alloys'}`);
+  if (bad.length) msg.push(`Not an AlloyCalc export: ${bad.join(', ')}`);
+  if (skipped.length) msg.push(`Unknown symbols skipped: ${skipped.join(', ')}`);
+  toast(msg.join(' · '), bad.length || skipped.length || replaced ? 5000 : 2200);
+}
+
+// ═══════════════════════════════════════════════════════════════
 // PERSISTENCE
 // ═══════════════════════════════════════════════════════════════
 let saveTimer;
@@ -1447,6 +1554,11 @@ function init() {
     themeBtn.textContent = state.theme==='dark' ? 'Light Mode' : 'Dark Mode';
     localStorage.setItem('alloyTheme', state.theme);
   });
+
+  // Event: import
+  const importFile = document.getElementById('importFile');
+  document.getElementById('importBtn').addEventListener('click', () => importFile.click());
+  importFile.addEventListener('change', async () => { await importCSV([...importFile.files]); importFile.value = ''; });
 
   // Event: export all
   document.getElementById('exportAllBtn').addEventListener('click', () => exportCSV(state.alloys));
