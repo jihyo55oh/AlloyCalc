@@ -16,22 +16,22 @@
 <style>
 /* ── Theme variables ─────────────────────────────────────────── */
 :root {
-  --bg:        #0D1321;
-  --surface:   #1D2D44;
-  --surface2:  #162032;
-  --border:    #2a3d5a;
-  --text:      #F0EBD8;
-  --muted:     #748CAB;
+  --bg:        #151517;
+  --surface:   #1c1c1f;
+  --surface2:  #232327;
+  --border:    #2c2c30;
+  --text:      #e8e8ea;
+  --muted:     #8d8d94;
   --accent:    #748CAB;
   --accent-hi: #8fa8c4;
   --checked:   #748CAB;
-  --danger:    #c0392b;
-  --warn:      #e67e22;
-  --ok:        #27ae60;
-  --first-col: #9b59b6;
-  --adjusted-col: #e67e22;
-  --delta-pos: #27ae60;
-  --delta-neg: #c0392b;
+  --danger:    #ff453a;
+  --warn:      #ff9f0a;
+  --ok:        #30d158;
+  --first-col: #9cc4ee;
+  --adjusted-col: #9cc4ee;
+  --delta-pos: #30d158;
+  --delta-neg: #ff453a;
   /* element categories */
   --c-alkali:   #c0392b;
   --c-alkaline: #e67e22;
@@ -55,8 +55,11 @@
   --accent:    #2563eb;
   --accent-hi: #3b82f6;
   --checked:   #2563eb;
-  --first-col: #7c3aed;
-  --adjusted-col: #d97706;
+  --ok: #248a3d;
+  --danger: #d70015;
+  --warn: #b25000;
+  --first-col: #1d5fa8;
+  --adjusted-col: #1d5fa8;
   --delta-pos: #16a34a;
   --delta-neg: #dc2626;
 }
@@ -114,6 +117,12 @@ body {
 #importDlg { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 18px; max-width: 440px; margin: auto; font: inherit; }
 #importDlg::backdrop { background: rgba(0,0,0,.55); }
 #importDlg p { margin: 0 0 14px; line-height: 1.5; }
+#logDlg { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 18px; width: 460px; max-width: 92vw; max-height: 80vh; margin: auto; font: inherit; }
+#logDlg::backdrop { background: rgba(0,0,0,.55); }
+#logDlg h2 { font-size: 13px; color: var(--accent); margin-bottom: 4px; }
+#logDlg h3 { font-size: 11px; color: var(--muted); margin: 12px 0 4px; }
+#logDlg ul { padding-left: 18px; font-size: 11px; line-height: 1.6; }
+#logDlg form { display: flex; justify-content: flex-end; margin-top: 14px; }
 #importDlg form { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 
 /* ── Body layout ─────────────────────────────────────────────── */
@@ -194,20 +203,22 @@ body {
 .el.gap { background: transparent !important; cursor: default; pointer-events: none; }
 .el .sym { font-size: 9.5px; line-height: 1; }
 .el .num { font-size: 6.5px; opacity: 0.75; }
-[data-theme="light"] .el { color: #fff; }
 
-/* element category colors */
-.c-alkali   { background: var(--c-alkali); }
-.c-alkaline { background: var(--c-alkaline); }
-.c-trans    { background: var(--c-trans); }
-.c-post     { background: var(--c-post); }
-.c-met      { background: var(--c-met); }
-.c-non      { background: var(--c-non); }
-.c-hal      { background: var(--c-hal); }
-.c-noble    { background: var(--c-noble); }
-.c-lan      { background: var(--c-lan); }
-.c-act      { background: var(--c-act); }
-.c-unk      { background: var(--c-unk); }
+/* element category colors: tinted by default, solid when in the selected alloy */
+.c-alkali   { --c: var(--c-alkali); }
+.c-alkaline { --c: var(--c-alkaline); }
+.c-trans    { --c: var(--c-trans); }
+.c-post     { --c: var(--c-post); }
+.c-met      { --c: var(--c-met); }
+.c-non      { --c: var(--c-non); }
+.c-hal      { --c: var(--c-hal); }
+.c-noble    { --c: var(--c-noble); }
+.c-lan      { --c: var(--c-lan); }
+.c-act      { --c: var(--c-act); }
+.c-unk      { --c: var(--c-unk); }
+.el { background: color-mix(in srgb, var(--c) 18%, var(--bg)); color: color-mix(in srgb, var(--c) 55%, #fff); }
+[data-theme="light"] .el { color: color-mix(in srgb, var(--c) 55%, #000); }
+.el.in-alloy, [data-theme="light"] .el.in-alloy { background: var(--c); color: #fff; filter: none; }
 
 /* PT legend */
 #pt-legend {
@@ -458,7 +469,10 @@ td {
 tr.el-row:last-child td { border-bottom: none; }
 tr.el-row:hover td { background: rgba(255,255,255,0.03); }
 [data-theme="light"] tr.el-row:hover td { background: rgba(0,0,0,0.02); }
-tr.el-row.is-first td { background: rgba(155, 89, 182, 0.08); }
+tr.el-row.is-first td { background: rgba(116, 140, 171, 0.16); }
+.anchor::before { content: '★ '; }
+[data-theme="dark"] #topbar h1 { color: var(--accent-hi); }
+[data-theme="dark"] .nav-add-btn { color: var(--bg); }
 
 .el-chip {
   display: inline-flex;
@@ -626,7 +640,7 @@ tr.el-row.is-first td { background: rgba(155, 89, 182, 0.08); }
 <div id="topbar">
   <div id="topbar-title-group">
     <h1>AlloyCalc</h1>
-    <span style="font-size:10px;color:var(--muted);white-space:nowrap">by Jihyo Oh &nbsp;·&nbsp; Feedback &amp; Suggestions: <a href="mailto:jihyo55oh@gmail.com" style="color:var(--muted);text-decoration:underline">jihyo55oh@gmail.com</a></span>
+    <span style="font-size:10px;color:var(--muted);white-space:nowrap">by Jihyo Oh &nbsp;·&nbsp; Feedback &amp; Suggestions: <a href="mailto:jihyo55oh@gmail.com" style="color:var(--muted);text-decoration:underline">jihyo55oh@gmail.com</a> &nbsp;·&nbsp; <a href="#" id="logLink" style="color:var(--muted);text-decoration:underline">Update log</a></span>
   </div>
   <button class="tb-btn" id="panelToggleBtn">Hide Panel</button>
   <button class="tb-btn" id="importBtn" title="Load alloys back from a CSV that AlloyCalc exported">Import CSV</button>
@@ -634,6 +648,24 @@ tr.el-row.is-first td { background: rgba(155, 89, 182, 0.08); }
   <button class="tb-btn" id="exportAllBtn">Export All (CSV)</button>
   <button class="tb-btn" id="themeBtn">Light Mode</button>
 </div>
+
+<!-- Update log: add new entries at the top -->
+<dialog id="logDlg">
+  <h2>Update log</h2>
+  <h3>December 2, 2026</h3>
+  <ul>
+    <li>New look: neutral dark background, blue adjusted weights (★ = weighed first), calmer periodic table</li>
+    <li>Element chips: see one element across all alloys and type actual weights there</li>
+    <li>Totals per element (target, adjusted, actual) at the bottom of the left panel</li>
+    <li>Clicking an element with no alloy now creates one</li>
+    <li>Import CSV: reload alloys from AlloyCalc exports</li>
+  </ul>
+  <h3>November 29, 2026</h3>
+  <ul>
+    <li>AlloyCalc moved to jihyo55oh.github.io/AlloyCalc</li>
+  </ul>
+  <form method="dialog"><button class="tb-btn" autofocus>Close</button></form>
+</dialog>
 
 <dialog id="importDlg">
   <p id="importMsg"></p>
@@ -1166,6 +1198,7 @@ function updateCalcs(alloyId) {
 
     // Adjusted
     if (adjCell) {
+      adjCell.classList.toggle('anchor', r.adjusted === null && r.isFirst && r.actual > 0);
       if (r.adjusted !== null) {
         adjCell.textContent = r.adjusted.toFixed(5) + ' g';
         adjCell.style.color = 'var(--adjusted-col)';
@@ -1233,7 +1266,7 @@ function updateFooter(alloy, results) {
   }
 
   const firstHint = hasFirst
-    ? `<span class="first-hint">[*] ${alloy.firstSym} = first to measure${hasAdjusted?' — others adjusted':''}</span>`
+    ? `<span class="first-hint">★ ${alloy.firstSym} = first to measure${hasAdjusted?' — others adjusted':''}</span>`
     : '';
 
   footer.innerHTML = `
@@ -1491,6 +1524,7 @@ function renderElemView(map) {
     c[0].textContent = x.alloy.name;
     c[1].textContent = g5(x.target);
     c[2].textContent = g5(x.adj);
+    c[2].classList.toggle('anchor', x.r.adjusted === null && x.r.isFirst && x.weighed);
     c[2].style.color = x.r.adjusted !== null ? 'var(--adjusted-col)' : (x.r.isFirst && x.weighed) ? 'var(--first-col)' : '';
     if (inp !== document.activeElement) inp.value = x.el.actual || '';
   });
@@ -1693,6 +1727,15 @@ function init() {
   updateEmptyState();
   updateNav();
   updatePtHighlights();
+
+  // Update log: opens by itself on the first visit and once after new entries, otherwise from the link
+  const logDlg = document.getElementById('logDlg');
+  document.getElementById('logLink').addEventListener('click', e => { e.preventDefault(); logDlg.showModal(); });
+  const entries = String(logDlg.querySelectorAll('li').length);   // grows whenever an entry is added
+  if (localStorage.getItem('alloyCalcSeenLog') !== entries) {
+    localStorage.setItem('alloyCalcSeenLog', entries);
+    logDlg.showModal();
+  }
 
   // Event: new alloy
   document.getElementById('newAlloyBtn').addEventListener('click', createAlloy);
