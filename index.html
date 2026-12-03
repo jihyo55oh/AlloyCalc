@@ -318,6 +318,48 @@ body {
 #empty-state .big { font-size: 40px; }
 #empty-state h2 { font-size: 15px; font-weight: 700; }
 
+/* ── Element chips: one colour per element, everywhere ───────── */
+.e-chip, .el-chip.e-tint {
+  display: inline-block;
+  border: 1.5px solid transparent; border-radius: 7px;
+  background: color-mix(in srgb, var(--chip) 16%, transparent);
+  color: var(--chip);
+  font-family: inherit; font-weight: 700;
+}
+[data-theme="light"] .e-chip, [data-theme="light"] .el-chip.e-tint { color: color-mix(in srgb, var(--chip) 50%, #000); }
+.e-chip { font-size: 13px; padding: 5px 11px; cursor: pointer; }
+.e-chip.on, [data-theme="light"] .e-chip.on { background: var(--chip); color: #14161a; box-shadow: 0 0 8px var(--chip); }
+
+/* ── Element view (one element across all alloys) ─────────────── */
+#elem-view {
+  position: sticky; top: -10px; z-index: 5;
+  margin: -10px -14px 0; padding: 8px 14px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+#elem-view[hidden], #elem-list[hidden], #totals[hidden] { display: none; }
+#elem-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+#elem-list { max-height: 50vh; overflow-y: auto; margin-top: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 5px; }
+#elem-list table { width: 100%; border-collapse: collapse; }
+#elem-list th, #elem-list td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--border); }
+#elem-list th:first-child, #elem-list td:first-child { text-align: left; }
+#elem-list th { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+#elem-list td { font-size: 17px; font-weight: 600; }
+#elem-list td:first-child { font-size: 12px; }
+#elem-list .actual-inp { width: 120px; font-size: 17px; }
+#elem-list tfoot td { border-bottom: none; background: var(--surface2); }
+
+/* ── Totals per element (left panel) ──────────────────────────── */
+#totals { flex-shrink: 0; max-height: 40%; overflow-y: auto; border-top: 1px solid var(--border); }
+#totals summary { padding: 6px 10px; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+#totals table { width: 100%; border-collapse: collapse; }
+#totals th, #totals td { padding: 3px 10px; text-align: right; font-size: 11px; white-space: nowrap; }
+#totals th { font-size: 9px; color: var(--muted); text-transform: uppercase; }
+#totals th:first-child, #totals td:first-child { text-align: left; }
+#totals tfoot td { border-top: 1px solid var(--border); font-weight: 700; }
+#totals small { display: inline-block; min-width: 30px; color: var(--muted); font-size: 9px; }
+
 /* ── Alloy card ───────────────────────────────────────────────── */
 .alloy-card {
   background: var(--surface);
@@ -620,10 +662,18 @@ tr.el-row.is-first td { background: rgba(155, 89, 182, 0.08); }
       </div>
       <div id="nav-items"></div>
     </div>
+    <details id="totals" open hidden>
+      <summary id="totals-title">Totals</summary>
+      <div id="totals-body"></div>
+    </details>
   </div>
 
   <!-- Right: Alloy cards (continuous scroll) -->
   <div id="main">
+    <div id="elem-view" hidden>
+      <div id="elem-chips"></div>
+      <div id="elem-list" hidden></div>
+    </div>
     <div id="empty-state">
       <h2>No alloys yet</h2>
       <p style="font-size:11px;color:var(--muted)">Click + to create an alloy, then click elements on the periodic table to add them.</p>
@@ -1043,7 +1093,7 @@ function rebuildTbody(alloy, cardEl) {
     tr.className = 'el-row' + (el.sym === alloy.firstSym ? ' is-first' : '');
     tr.dataset.sym = el.sym;
     tr.innerHTML = `
-      <td><span class="el-chip" style="background:${CAT_COLOR_SOLID[elem.cat]||'#566573'}">${elem.sym}</span></td>
+      <td><span class="el-chip e-tint" style="--chip:${elColor(elem.sym)}">${elem.sym}</span></td>
       <td class="r" style="color:var(--muted);font-size:10px">${elem.mass}</td>
       <td class="r"><input class="pct-inp" type="number" min="0" max="100" step="1"
           value="${el.pct}" placeholder="%" data-sym="${el.sym}"></td>
@@ -1081,6 +1131,8 @@ function updateCalcs(alloyId) {
   if (!alloy) return;
   const card = document.getElementById(`card-${alloyId}`);
   if (!card) return;
+
+  renderSummaries();
 
   const results = calcWeights(alloy);
   const hasFirst = !!alloy.firstSym;
@@ -1284,6 +1336,7 @@ function duplicateAlloy(id) {
 // NAV SIDEBAR
 // ═══════════════════════════════════════════════════════════════
 function updateNav() {
+  renderSummaries();
   const container = document.getElementById('nav-items');
   container.innerHTML = '';
   state.alloys.forEach(a => {
@@ -1348,6 +1401,103 @@ function updateNav() {
 function updateEmptyState() {
   const es = document.getElementById('empty-state');
   if (es) es.style.display = state.alloys.length ? 'none' : '';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TOTALS + ELEMENT VIEW  (both read the same per-element grouping)
+// ═══════════════════════════════════════════════════════════════
+let viewSym = null;   // element shown in the top list; null = "All" (cards only)
+
+// colour handed out the first time an element appears, then kept for the whole session
+const CHIP_COLORS = ['#8ecbff','#f29be8','#ffb273','#8fb0ff','#6fe0cc','#ab9cf5','#f5d76e','#ff9a9a','#a8e07a','#e0b48c','#7fdcf0','#ff9fc4'];
+const chipColor = new Map();
+function elColor(sym) {
+  if (!chipColor.has(sym)) chipColor.set(sym, CHIP_COLORS[chipColor.size % CHIP_COLORS.length]);
+  return chipColor.get(sym);
+}
+
+// { sym: [one entry per alloy that contains it] }, in order of first appearance
+function byElement() {
+  const map = new Map();
+  state.alloys.forEach(alloy => calcWeights(alloy).forEach((r, i) => {
+    const weighed = r.actual > 0;
+    // best current estimate of what will be needed: rescaled weight, else the first element's actual, else target
+    const adj = r.adjusted !== null ? r.adjusted : (r.isFirst && weighed) ? r.actual : r.target;
+    if (!map.has(r.sym)) map.set(r.sym, []);
+    map.get(r.sym).push({ alloy, el: alloy.elements[i], r, target: r.target, adj, actual: weighed ? r.actual : 0, weighed });
+  }));
+  return map;
+}
+const sumOf = (list, k) => list.reduce((s, x) => s + x[k], 0);
+const g5 = v => v > 0 ? v.toFixed(5) : '—';
+
+function renderSummaries() {
+  const map = byElement();
+  if (viewSym && !map.has(viewSym)) viewSym = null;
+  renderTotals(map);
+  renderElemView(map);
+}
+
+function renderTotals(map) {
+  const box = document.getElementById('totals');
+  box.hidden = !map.size;
+  const n = state.alloys.length;
+  document.getElementById('totals-title').textContent = `Totals · ${n} alloy${n === 1 ? '' : 's'}`;
+  const row = (name, list) => `<td>${name}</td><td>${g5(sumOf(list,'target'))}</td><td>${g5(sumOf(list,'adj'))}</td>
+    <td>${g5(sumOf(list,'actual'))} <small>${list.filter(x => x.weighed).length}/${list.length}</small></td>`;
+  document.getElementById('totals-body').innerHTML = `<table>
+    <thead><tr><th>Element</th><th>Target (g)</th><th>Adjusted (g)</th><th>Actual (g)</th></tr></thead>
+    <tbody>${[...map].map(([sym, list]) => `<tr>${row(`<span class="el-chip e-tint" style="--chip:${elColor(sym)}">${sym}</span>`, list)}</tr>`).join('')}</tbody>
+    <tfoot><tr>${row('All', [...map.values()].flat())}</tr></tfoot></table>`;
+}
+
+function renderElemView(map) {
+  const view = document.getElementById('elem-view');
+  view.hidden = !map.size;
+
+  document.getElementById('elem-chips').innerHTML = [null, ...map.keys()].map(sym =>
+    `<button class="e-chip${sym === viewSym ? ' on' : ''}" data-sym="${sym || ''}"
+       style="--chip:${sym ? elColor(sym) : '#b8bfcc'}">${sym || 'All'}</button>`).join('');
+  document.querySelectorAll('.e-chip').forEach(b => b.onclick = () => { viewSym = b.dataset.sym || null; renderSummaries(); });
+
+  const box = document.getElementById('elem-list');
+  box.hidden = !viewSym;
+  if (!viewSym) { box.innerHTML = ''; box.dataset.key = ''; return; }
+  const list = map.get(viewSym);
+
+  // rebuild rows only when the set of rows changes, so typing keeps focus
+  const key = viewSym + ':' + list.map(x => x.alloy.id).join(',');
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.innerHTML = `<table>
+      <thead><tr><th>Alloy</th><th>Target (g)</th><th>Adjusted (g)</th><th>Actual (g)</th></tr></thead>
+      <tbody>${list.map(x => `<tr data-id="${x.alloy.id}"><td></td><td></td><td></td>
+        <td><input class="actual-inp" type="number" min="0" step="1" placeholder="—"></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td></td><td></td><td></td></tr></tfoot></table>`;
+    const sym = viewSym;
+    box.querySelectorAll('tbody tr').forEach(tr => {
+      tr.querySelector('input').addEventListener('input', e => {
+        const alloy = state.alloys.find(a => a.id === +tr.dataset.id);
+        alloy.elements.find(el => el.sym === sym).actual = e.target.value;
+        const cardInp = document.querySelector(`#card-${alloy.id} .actual-inp[data-sym="${sym}"]`);
+        if (cardInp) cardInp.value = e.target.value;
+        updateCalcs(alloy.id); save();
+      });
+    });
+  }
+
+  box.querySelectorAll('tbody tr').forEach((tr, i) => {
+    const x = list[i], c = tr.children, inp = tr.querySelector('input');
+    c[0].textContent = x.alloy.name;
+    c[1].textContent = g5(x.target);
+    c[2].textContent = g5(x.adj);
+    c[2].style.color = x.r.adjusted !== null ? 'var(--adjusted-col)' : (x.r.isFirst && x.weighed) ? 'var(--first-col)' : '';
+    if (inp !== document.activeElement) inp.value = x.el.actual || '';
+  });
+  const f = box.querySelector('tfoot tr').children;
+  f[1].textContent = g5(sumOf(list, 'target'));
+  f[2].textContent = g5(sumOf(list, 'adj'));
+  f[3].textContent = g5(sumOf(list, 'actual'));
 }
 
 // ═══════════════════════════════════════════════════════════════
