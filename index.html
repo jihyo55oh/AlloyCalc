@@ -676,7 +676,7 @@ tr.el-row.is-first td { background: rgba(155, 89, 182, 0.08); }
     </div>
     <div id="empty-state">
       <h2>No alloys yet</h2>
-      <p style="font-size:11px;color:var(--muted)">Click + to create an alloy, then click elements on the periodic table to add them.</p>
+      <p style="font-size:11px;color:var(--muted)">Click an element on the periodic table to start an alloy, or click + for an empty one.</p>
     </div>
   </div>
 
@@ -973,7 +973,7 @@ function clickElement(sym) {
   // Ensure a valid selected alloy
   let target = state.alloys.find(a => a.id === state.selectedId);
 if (!target && state.alloys.length > 0) { target = state.alloys[state.alloys.length - 1]; state.selectedId = target.id; }
-  if (!target) { toast('Create an alloy first (click +)'); return; }
+  if (!target) { createAlloy(); target = state.alloys[state.alloys.length - 1]; }   // first click starts an alloy
 
   const existing = target.elements.findIndex(e => e.sym === sym);
   if (existing >= 0) {
