@@ -1503,10 +1503,10 @@ function renderElemView(map) {
   if (box.dataset.key !== key) {
     box.dataset.key = key;
     box.innerHTML = `<table>
-      <thead><tr><th>Alloy</th><th>Target (g)</th><th>Adjusted (g)</th><th>Actual (g)</th></tr></thead>
+      <thead><tr><th>Alloy</th><th>Target (g)</th><th>Adjusted (g)</th><th>Actual (g)</th><th>Δ (g)</th></tr></thead>
       <tbody>${list.map(x => `<tr data-id="${x.alloy.id}"><td></td><td></td><td></td>
-        <td><input class="actual-inp" type="number" min="0" step="1" placeholder="—"></td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Total</td><td></td><td></td><td></td></tr></tfoot></table>`;
+        <td><input class="actual-inp" type="number" min="0" step="1" placeholder="—"></td><td></td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td></td><td></td><td></td><td></td></tr></tfoot></table>`;
     const sym = viewSym;
     box.querySelectorAll('tbody tr').forEach(tr => {
       tr.querySelector('input').addEventListener('input', e => {
@@ -1527,6 +1527,9 @@ function renderElemView(map) {
     c[2].classList.toggle('anchor', x.r.adjusted === null && x.r.isFirst && x.weighed);
     c[2].style.color = x.r.adjusted !== null ? 'var(--adjusted-col)' : (x.r.isFirst && x.weighed) ? 'var(--first-col)' : '';
     if (inp !== document.activeElement) inp.value = x.el.actual || '';
+    const d = x.r.delta;   // same value and colours as the card's Δ column
+    c[4].textContent = d === null ? '—' : (d >= 0 ? '+' : '') + d.toFixed(5);
+    c[4].className = d === null ? 'val-na' : d > 0.001 ? 'delta-pos' : d < -0.001 ? 'delta-neg' : 'delta-zero';
   });
   const f = box.querySelector('tfoot tr').children;
   f[1].textContent = g5(sumOf(list, 'target'));
