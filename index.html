@@ -358,6 +358,7 @@ body {
 #elem-list th { font-size: 10px; color: var(--muted); text-transform: uppercase; }
 #elem-list td { font-size: 17px; font-weight: 600; }
 #elem-list td:first-child { font-size: 12px; }
+#elem-list .at-tag { margin-left: 10px; color: var(--muted); font-weight: 400; white-space: nowrap; }
 #elem-list .actual-inp { width: 120px; font-size: 17px; }
 #elem-list tfoot td { border-bottom: none; background: var(--surface2); }
 
@@ -1522,6 +1523,12 @@ function renderElemView(map) {
   box.querySelectorAll('tbody tr').forEach((tr, i) => {
     const x = list[i], c = tr.children, inp = tr.querySelector('input');
     c[0].textContent = x.alloy.name;
+    if (x.el.pct) {   // this element's share of that alloy, as typed on the card
+      const at = document.createElement('span');
+      at.className = 'at-tag';
+      at.textContent = `${x.el.pct} at.%`;
+      c[0].appendChild(at);
+    }
     c[1].textContent = g5(x.target);
     c[2].textContent = g5(x.adj);
     c[2].classList.toggle('anchor', x.r.adjusted === null && x.r.isFirst && x.weighed);
